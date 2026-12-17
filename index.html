@@ -2105,7 +2105,7 @@ const WEAPONS = {
   magnum: { name: 'マグナムガン', type: 'main', icon: '🔫', imgKey: 'shuzinkou_gun', desc: '最寄りの敵へ高威力貫通弾を自動発射', evoReq: 'power', evoName: 'ガトリングミニガン', evoIcon: '🎯', evoDesc: '超高速蜂の巣連射' },
   bat: { name: '野球バット', type: 'main', icon: '🏏', imgKey: 'shuzinkou', desc: '周囲の敵を強力なスイングで撃退', evoReq: 'area', evoName: 'ギガントバット', evoIcon: '🪵', evoDesc: '巨大フルスイング＆大吹き飛ばし' },
   katana: { name: '刀', type: 'main', icon: '⚔️', imgKey: 'shuzinkou_katana', desc: '進行方向へ広範囲スラッシュ＆真空波', evoReq: 'expGain', evoName: '奥義・真空斬', evoIcon: '⛩️', evoDesc: '連続巨大真空波で全方位薙ぎ払い' },
-  ghost_rod: { name: 'ゆうれいロッド', type: 'main', icon: '👻', imgKey: 'shuzinkou_kaminari', desc: '打撃＆円形●斬撃＆落雷を放つ', evoReq: null, evoName: '霊王の覇道ロッド', evoIcon: '🌌', evoDesc: '上下同時・時計＆反時計回り二周連続回転斬撃＋広範囲スイング＋連続落雷＋追尾クナイ連射' },
+  ghost_rod: { name: 'ゆうれいロッド', type: 'main', icon: '👻', imgKey: 'shuzinkou_kaminari', desc: '打撃＆円形●斬撃＆落雷を放つ', evoReq: null, evoName: '霊王の覇道ロッド', evoIcon: '🌌', evoDesc: '時計回り＆反時計回り重ね二周連続回転斬撃＋広範囲フルスイング＋連続落雷＋超高速追尾クナイ連射' },
   drill: { name: '追尾ドリル', type: 'sub', icon: '🌀', imgKey: 'shuzinkou', desc: '最も近い敵を自動追尾するドリル', evoReq: 'speed', evoName: 'ギガドリル', evoIcon: '🔩', evoDesc: '超巨大ドリルで連続超高速貫通' },
   blade: { name: '回転ブレード', type: 'sub', icon: '💿', imgKey: 'shuzinkou', desc: 'プレイヤーの周りを高速回転', evoReq: 'sharpness', evoName: 'デスソー', evoIcon: '⚙️', evoDesc: '超大型鋸刃が超高速旋回' },
   aura: { name: '炎のバリア', type: 'sub', icon: '🔥', imgKey: 'shuzinkou_kaminari', desc: '雷の力で周囲に火炎ダメージ', evoReq: 'maxHp', evoName: '地獄の業火', evoIcon: '🌋', evoDesc: '画面広範囲を包む暗黒火炎バリア' },
@@ -2551,14 +2551,14 @@ function updateWeapons(dt) {
           }
         }
       } else {
-        // 超進化後（Lv.6）：プレイヤーの向き無視で上(-PI/2)と下(+PI/2)から時計回り＋反時計回りを同時に2周連続回転
+        // 超進化後（Lv.6）：時計回り＆反時計回りを重ねた二周連続回転斬撃
         if (!isGhostRodSpinning) {
           isGhostRodSpinning = true;
+          let baseAngle = Math.atan2(player.dirY, player.dirX);
           let swingRange = 200 * aMult;
           let slashesPerLap = 12;
           let totalLaps = 2;
-          // 同じ場所から回転して同じ場所に戻ってくるよう (slashesPerLap * totalLaps) + 1 ステップにする
-          let totalSteps = slashesPerLap * totalLaps;
+          let totalSlashes = slashesPerLap * totalLaps;
           let flySpeed = 10 * psMult;
           let intervalMs = 110;
 
@@ -2570,10 +2570,7 @@ function updateWeapons(dt) {
           // 1周目開始時の広範囲スイング
           triggerLapSwing();
 
-          // 始点：上 (-Math.PI / 2) と 下 (+Math.PI / 2)
-          const startAngles = [-Math.PI / 2, Math.PI / 2];
-
-          for (let i = 0; i <= totalSteps; i++) {
+          for (let i = 0; i < totalSlashes; i++) {
             setTimeout(() => {
               // 2周目の開始タイミングでも再度広範囲スイングを発生
               if (i === slashesPerLap && gameState === 'PLAYING') {
@@ -2581,33 +2578,32 @@ function updateWeapons(dt) {
               }
 
               if (gameState === 'PLAYING') {
+                let lapIndex = i % slashesPerLap;
                 let isSecondLap = i >= slashesPerLap;
-                let angleOffset = i * (Math.PI * 2 / slashesPerLap);
+                let offsetAngle = lapIndex * (Math.PI * 2 / slashesPerLap);
 
-                startAngles.forEach(baseA => {
-                  // 時計回り (+angleOffset)
-                  let cwAngle = baseA + angleOffset;
-                  bullets.push({
-                    type: 'spiralGhost', x: player.x, y: player.y,
-                    vx: Math.cos(cwAngle) * flySpeed, vy: Math.sin(cwAngle) * flySpeed,
-                    angle: cwAngle, spinDir: 1, r: 26 * aMult, dmg: dmgBase * 1.3, pierce: 99,
-                    color: isSecondLap ? '#ff00ff' : '#00ffff'
-                  });
+                // 時計回り（CW）の斬撃
+                let cwAngle = baseAngle + offsetAngle;
+                bullets.push({
+                  type: 'spiralGhost', spinDir: 1, x: player.x, y: player.y,
+                  vx: Math.cos(cwAngle) * flySpeed, vy: Math.sin(cwAngle) * flySpeed,
+                  angle: cwAngle, r: 26 * aMult, dmg: dmgBase * 1.3, pierce: 99,
+                  color: isSecondLap ? '#ff00ff' : '#00ffff'
+                });
 
-                  // 反時計回り (-angleOffset)
-                  let ccwAngle = baseA - angleOffset;
-                  bullets.push({
-                    type: 'spiralGhost', x: player.x, y: player.y,
-                    vx: Math.cos(ccwAngle) * flySpeed, vy: Math.sin(ccwAngle) * flySpeed,
-                    angle: ccwAngle, spinDir: -1, r: 26 * aMult, dmg: dmgBase * 1.3, pierce: 99,
-                    color: isSecondLap ? '#ffcc00' : '#ff44aa'
-                  });
+                // 反時計回り（CCW）の斬撃を重ねて発射
+                let ccwAngle = baseAngle - offsetAngle;
+                bullets.push({
+                  type: 'spiralGhost', spinDir: -1, x: player.x, y: player.y,
+                  vx: Math.cos(ccwAngle) * flySpeed, vy: Math.sin(ccwAngle) * flySpeed,
+                  angle: ccwAngle, r: 26 * aMult, dmg: dmgBase * 1.3, pierce: 99,
+                  color: isSecondLap ? '#ffcc00' : '#ff55ff'
                 });
 
                 sound.playShoot();
               }
 
-              if (i === totalSteps) {
+              if (i === totalSlashes - 1) {
                 isGhostRodSpinning = false;
               }
             }, i * intervalMs);
@@ -2903,7 +2899,8 @@ function updateBullets(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     let b = bullets[i];
     if (b.type === 'spiralGhost') {
-      b.angle += dt * 6 * (b.spinDir || 1);
+      let dir = b.spinDir || 1;
+      b.angle += dt * 6 * dir;
       b.x += b.vx + Math.cos(b.angle) * 2;
       b.y += b.vy + Math.sin(b.angle) * 2;
     } else {
